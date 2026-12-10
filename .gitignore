@@ -1,0 +1,7 @@
+firmware/secrets.yaml
+firmware/.esphome/
+**/*-backups/
+*.kicad_prl
+fp-info-cache
+.venv/
+**/.history/

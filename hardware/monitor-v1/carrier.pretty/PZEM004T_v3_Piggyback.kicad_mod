@@ -1,0 +1,203 @@
+(footprint "PZEM004T_v3_Piggyback"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Peacefair PZEM-004T-100A v3.0, components up, 1x4 male header on its underside into a 1x4 2.54mm socket. Viewed from above, mains end to +X: pin1 VCC (top), RX, TX, GND (bottom), centred on the 25 mm hole pitch. 4 mm holes for the 3 mm PZEM holes (float), 1.8 mm pour keepout for washers. Origin = pin 1.")
+	(property "Reference" "J**"
+		(at 37.965 -6 0)
+		(layer "F.SilkS")
+		(uuid "a3878c1e-e5ca-4e74-add9-1628bd9cb323")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Value" "PZEM004T"
+		(at 37.965 13 0)
+		(layer "F.Fab")
+		(uuid "90a456c6-dfde-4982-baff-9f8e8b463dee")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5975bcd5-2f14-43be-8e9c-af879eb906ab")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "02165451-f97a-4da9-80c1-9df45c4d435f")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start 9.965 -10.19)
+		(end 9.965 17.81)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "db99a365-80f9-4e65-a924-a6772d5b7c44")
+	)
+	(fp_rect
+		(start -6.685 -11.34)
+		(end 67.305 18.959999)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "a510429d-c847-4a67-86ef-ac139e010043")
+	)
+	(fp_rect
+		(start -7.035 -11.69)
+		(end 67.655 19.31)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "296b4a2b-0909-497c-8373-54a79e6939c6")
+	)
+	(fp_line
+		(start 9.965 -11.19)
+		(end 9.965 18.81)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "3dadaf77-40a5-444a-a53c-4e4f18e783e6")
+	)
+	(fp_rect
+		(start -6.535 -11.19)
+		(end 67.155 18.81)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "07937e6a-4cdb-47d5-822b-956a144cff7a")
+	)
+	(fp_text user "VCC"
+		(at 2.4 0 0)
+		(layer "F.SilkS")
+		(uuid "e4af4b34-59ec-4244-80af-207bc0ffb1d9")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text user "GND"
+		(at 2.4 7.62 0)
+		(layer "F.SilkS")
+		(uuid "3352c6f0-8290-4940-a5c0-095b1e11fde0")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(fp_text user "MAINS SIDE - no parts under"
+		(at 37.965 3.8 0)
+		(layer "F.SilkS")
+		(uuid "e424c884-755f-4943-bd16-d2f7ea2c462e")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "" np_thru_hole circle
+		(at -4 -8.69)
+		(size 4 4)
+		(drill 4)
+		(layers "*.Cu" "*.Mask")
+		(clearance 1.8)
+		(uuid "5ffdcf85-ae48-4065-95b7-8261e4e8e1f1")
+	)
+	(pad "" np_thru_hole circle
+		(at -4 16.309999)
+		(size 4 4)
+		(drill 4)
+		(layers "*.Cu" "*.Mask")
+		(clearance 1.8)
+		(uuid "8fe859c0-49cc-4c84-a12b-22910d085d3c")
+	)
+	(pad "" np_thru_hole circle
+		(at 64.62 -8.69)
+		(size 4 4)
+		(drill 4)
+		(layers "*.Cu" "*.Mask")
+		(clearance 1.8)
+		(uuid "9a8ba3ee-db9f-4a11-a000-6ba4d5942a9e")
+	)
+	(pad "" np_thru_hole circle
+		(at 64.62 16.309999)
+		(size 4 4)
+		(drill 4)
+		(layers "*.Cu" "*.Mask")
+		(clearance 1.8)
+		(uuid "87f87c3a-265d-4750-80de-08e767d00b42")
+	)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 1.8 1.8)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 45)
+		(uuid "5c55b3f2-3915-42de-8a3b-a60a86271e41")
+	)
+	(pad "2" thru_hole circle
+		(at 0 2.54)
+		(size 1.8 1.8)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "71feebe4-0053-4037-9bcd-0d0efa4b9e66")
+	)
+	(pad "3" thru_hole circle
+		(at 0 5.08)
+		(size 1.8 1.8)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "06c3992f-14ac-4000-9cb2-b09079258d96")
+	)
+	(pad "4" thru_hole circle
+		(at 0 7.62)
+		(size 1.8 1.8)
+		(drill 1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "73857adc-d0c7-48ca-9e2b-1c47d0f02666")
+	)
+	(embedded_fonts no)
+)
