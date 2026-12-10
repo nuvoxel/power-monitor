@@ -125,3 +125,7 @@ cd firmware && ../.venv/bin/esphome run dryer-power.yaml
 New entity IDs (`sensor.dryer_power_*`) differ from the old
 `sensor.esp8266_dryer_*`. Repoint WashData's power source and any
 automations to `sensor.dryer_power_power`, then remove the old device.
+
+## License
+
+Apache-2.0, © 2026 NuVoxel LLC. See [LICENSE](LICENSE).
