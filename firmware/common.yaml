@@ -45,16 +45,16 @@ globals:
     initial_value: '0.0'
 
 sensor:
-  # --- GY-BME280 #1 in the exhaust duct: SDO->GND => 0x76 ---
+  # --- GY-BME280 in the exhaust duct (SDO->GND = 0x76, SDO->3V3 = 0x77) ---
   - platform: bme280_i2c
-    address: 0x76
+    address: ${duct_bme}
     update_interval: 10s
     temperature: {name: "Exhaust Air Temperature", id: t_duct}
     humidity: {name: "Exhaust Humidity", id: rh_duct}
     pressure: {id: p_duct, internal: true}
-  # --- GY-BME280 #2 in the room: SDO->3V3 => 0x77 ---
+  # --- GY-BME280 in the room ---
   - platform: bme280_i2c
-    address: 0x77
+    address: ${room_bme}
     update_interval: 10s
     temperature: {name: "Room Temperature", id: t_room}
     humidity: {name: "Room Humidity", id: rh_room}

@@ -13,8 +13,11 @@ substitutions:
   sda: GPIO17
   scl: GPIO16
   relay: GPIO40
-  # Microphone header J31: BCLK GPIO9, WS GPIO8, SD GPIO18, L/R tied to GND (left channel).
-  # Not configured until a mic module is chosen.
+  room_bme: "0x76"     # SDO to GND (or a 4-pin module)
+  duct_bme: "0x77"     # SDO to 3V3
+  # Analog mic (Grove GND VCC NC SIG) on J31: SIG -> "BCLK" (GPIO9, ADC1), VCC -> 3V3 (never 5 V), GND -> GND.
+  # Not SD (GPIO18): that is ADC2, which Wi-Fi uses. For an I2S mic: BCLK 9, WS 8, SD 18, L/R on GND.
+  mic: GPIO9
 
 packages:
   common: !include common.yaml
@@ -24,6 +27,41 @@ wifi:
   ap:
     password: !secret ap_password
 
+# No web page on this board: it has no password and could switch the relay.
+web_server: !remove
+
+# Bluetooth proxy: passes nearby Bluetooth LE devices on to Home Assistant.
+esp32_ble_tracker:
+bluetooth_proxy:
+  active: true
+
+# Clock, set by Home Assistant.
+time:
+  - platform: homeassistant
+
+# Board health, from what ESPHome already knows.
+debug:
+  update_interval: 60s
+
+text_sensor:
+  - platform: debug
+    reset_reason: {name: "Last Restart Reason", entity_category: diagnostic}
+  - platform: wifi_info
+    ip_address: {name: "IP Address", entity_category: diagnostic}
+    ssid: {name: "WiFi Network", entity_category: diagnostic}
+  - platform: version
+    name: "ESPHome Version"
+    entity_category: diagnostic
+
+binary_sensor:
+  - platform: status
+    name: "Status"
+
+button:
+  - platform: safe_mode
+    name: "Restart in Safe Mode"
+    entity_category: diagnostic
+
 # K1 dry contacts on J3 (NC / NO / COM). R2 holds the coil off while the ESP starts.
 switch:
   - platform: gpio
@@ -32,7 +70,7 @@ switch:
     pin: ${relay}
     restore_mode: ALWAYS_OFF
 
-# I2C: any header or QWIIC port (GND 3V3 SDA SCL). BME280 duct probe = 0x76, room = 0x77.
+# I2C: any header or QWIIC port (GND 3V3 SDA SCL). BME280 room = 0x76, duct probe = 0x77 (V1 has them the other way around).
 # GY-BME280 modules are ordered VCC GND SCL SDA: wire them by name, never plug one straight in.
 
 # SparkFun LIS3DH breakout on J32 / J36 (SA0 high = 0x19).
@@ -43,6 +81,12 @@ motion:
     update_interval: 50ms
 
 globals:
+  - id: mic_mean         # resting level of the mic signal, V
+    type: float
+    initial_value: '-1.0'
+  - id: mic_ms           # smoothed square of the signal around it, V^2
+    type: float
+    initial_value: '0.0'
   - id: vib_ms           # smoothed square of the movement around the resting position, g^2
     type: float
     initial_value: '0.0'
@@ -90,3 +134,42 @@ sensor:
     lambda: |-
       if (isnan(id(t_duct).state) || isnan(id(t_room).state)) return NAN;
       return id(t_duct).state - id(t_room).state;
+
+  # Loudness as the RMS swing of the mic signal. Relative only: not calibrated to dB.
+  - platform: adc
+    id: mic_v
+    pin: ${mic}
+    attenuation: 12db
+    update_interval: 20ms
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(mic_mean) < 0) id(mic_mean) = x;
+          id(mic_mean) += 0.01f * (x - id(mic_mean));
+          const float d = x - id(mic_mean);
+          id(mic_ms) += 0.02f * (d * d - id(mic_ms));   // about 1 s
+  - platform: template
+    name: "Sound Level"
+    unit_of_measurement: "mV"
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: "return sqrtf(id(mic_ms)) * 1000.0f;"
+  - platform: template
+    name: "Sound Resting Level"   # a steady value well above 0 V shows the mic is wired and powered
+    unit_of_measurement: "mV"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: "return id(mic_mean) * 1000.0f;"
+
+  - platform: internal_temperature      # the chip itself: a rise over its usual level means a hot box
+    name: "Chip Temperature"
+    entity_category: diagnostic
+    update_interval: 60s
+  - platform: uptime
+    type: timestamp
+    name: "Last Started"
+    entity_category: diagnostic
+  - platform: debug
+    free: {name: "Free Memory", entity_category: diagnostic}
