@@ -21,6 +21,8 @@ substitutions:
   # LIS3DH breakout (J12/J13 mirror its two header rows; I2C addr 0x19, on the sda/scl bus)
   acc_int1: GPIO10
   acc_int2: GPIO9
+  duct_bme: "0x76"
+  room_bme: "0x77"
 
 packages:
   common: !include common.yaml
