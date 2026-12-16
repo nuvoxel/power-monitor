@@ -115,7 +115,7 @@ and the QWIIC ports take their wires or plugs through the enclosure wall. Height
   mid-low (H6, below PZEM 2), so every edge with terminals has a
   standoff near it. H4 and H1 are in the mains zone: nylon screws / standoffs (or keep 6.4 mm from
   mains copper when routing). J1 moved down 3 mm to clear the top-left corner.
-  The enclosure bosses change to match.
+  The bosses in `enclosure/monitor-v2.1-enclosure.scad` match, with ten plain posts between them.
 
 ## Routing (milled build)
 `route_staged.py` (after `build_v21.py`, PCB editor closed) lays the finished tracks in `routes.json` and pours
