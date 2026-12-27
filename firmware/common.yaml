@@ -94,26 +94,28 @@ sensor:
     filters:
       - sliding_window_moving_average: {window_size: 6, send_every: 1}
 
+  # The meters run off the dryer's mains and go silent without it. The 20 s timeouts
+  # clear their last readings then, instead of leaving them standing.
   - platform: pzemac
     id: pzem_l1
     modbus_id: mb_l1
     update_interval: 5s
-    current: {name: "Current L1", id: amps_l1, accuracy_decimals: 2}
-    voltage: {name: "Voltage L1", id: volts_l1}
-    power: {name: "Power L1", id: watts_l1}
+    current: {name: "Current L1", id: amps_l1, accuracy_decimals: 2, filters: [{timeout: 20s}]}
+    voltage: {name: "Voltage L1", id: volts_l1, filters: [{timeout: 20s}]}
+    power: {name: "Power L1", id: watts_l1, filters: [{timeout: 20s}]}
     energy: {id: wh_l1, internal: true}
-    power_factor: {name: "Power Factor L1", entity_category: diagnostic}
-    frequency: {name: "Line Frequency", entity_category: diagnostic}
+    power_factor: {name: "Power Factor L1", entity_category: diagnostic, filters: [{timeout: 20s}]}
+    frequency: {name: "Line Frequency", entity_category: diagnostic, filters: [{timeout: 20s}]}
 
   - platform: pzemac
     id: pzem_l2
     modbus_id: mb_l2
     update_interval: 5s
-    current: {name: "Current L2", id: amps_l2, accuracy_decimals: 2}
-    voltage: {name: "Voltage L2", id: volts_l2}
-    power: {name: "Power L2", id: watts_l2}
+    current: {name: "Current L2", id: amps_l2, accuracy_decimals: 2, filters: [{timeout: 20s}]}
+    voltage: {name: "Voltage L2", id: volts_l2, filters: [{timeout: 20s}]}
+    power: {name: "Power L2", id: watts_l2, filters: [{timeout: 20s}]}
     energy: {id: wh_l2, internal: true}
-    power_factor: {name: "Power Factor L2", entity_category: diagnostic}
+    power_factor: {name: "Power Factor L2", entity_category: diagnostic, filters: [{timeout: 20s}]}
 
   # Real power per leg, summed: right for the 120V motor (L1-N) and the
   # 240V element (appears on both legs).
@@ -126,7 +128,13 @@ sensor:
     accuracy_decimals: 0
     icon: "mdi:tumble-dryer"
     update_interval: 5s
-    lambda: return id(watts_l1).state + id(watts_l2).state;
+    lambda: |-
+      const float l1 = id(watts_l1).state, l2 = id(watts_l2).state;
+      if (isnan(l1) && isnan(l2)) {   // both silent: no mains at the dryer
+        if (millis() < 15000) return {};
+        return 0.0f;
+      }
+      return l1 + l2;                 // one silent: unknown, and Sensor Fault comes on
 
   # PZEMs keep non-volatile Wh counters; no ESP-side integration needed.
   - platform: template
@@ -158,12 +166,14 @@ binary_sensor:
     lambda: return id(amps_l1).state > 10.0 || id(amps_l2).state > 10.0;
     filters: [delayed_on: 5s, delayed_off: 30s]
 
-  # Legs disagree by >8A for 2 min while running = CT off / on wrong conductor.
+  # Legs disagree by >8A for 2 min while running = CT off / on wrong conductor,
+  # or a load on one leg only. Also on when just one meter has gone silent.
   - platform: template
     name: "Sensor Fault"
     device_class: problem
     entity_category: diagnostic
     lambda: |-
+      if (isnan(id(volts_l1).state) != isnan(id(volts_l2).state)) return true;
       return id(total_power).state > 250.0 &&
              fabs(id(amps_l1).state - id(amps_l2).state) > 8.0;
     filters: [delayed_on: 2min, delayed_off: 30s]
