@@ -1,3 +1,4 @@
+# Board: hardware/monitor-v1 (V1.2). For V2.1 use dryer-power-v2.1.yaml.
 # Dryer power monitor: ESP32-S3-WROOM-1 (N8R2) dev kit + 2x PZEM-004T-100A v3.0
 # One PZEM per leg (L1-N, L2-N), each on its own UART, both at the default address.
 substitutions:
@@ -20,105 +21,18 @@ substitutions:
   # LIS3DH breakout (J12/J13 mirror its two header rows; I2C addr 0x19, on the sda/scl bus)
   acc_int1: GPIO10
   acc_int2: GPIO9
+  duct_bme: "0x76"
+  room_bme: "0x77"
 
-esphome:
-  name: ${name}
-  friendly_name: ${friendly_name}
+packages:
+  common: !include common.yaml
 
-esp32:
-  board: esp32-s3-devkitc-1
-  variant: esp32s3
-  flash_size: 8MB
-  framework:
-    type: esp-idf
-
-# Avoid: 0/3/45/46 (strapping), 19/20 (native USB), 43/44 (UART0 -> CH343 USB port).
-uart:
-  - id: uart_l1
-    tx_pin:            # -> PZEM L1 "RX"
-      number: ${l1_tx}
-      inverted: ${tx_inverted}
-    rx_pin: ${l1_rx}   # <- PZEM L1 "TX"
-    baud_rate: 9600
-  - id: uart_l2
-    tx_pin:            # -> PZEM L2 "RX"
-      number: ${l2_tx}
-      inverted: ${tx_inverted}
-    rx_pin: ${l2_rx}   # <- PZEM L2 "TX"
-    baud_rate: 9600
-
-modbus:
-  - id: mb_l1
-    uart_id: uart_l1
-  - id: mb_l2
-    uart_id: uart_l2
-
+# J5 duct / J7 room: GY-BME280 order VCC GND SCL SDA CSB SDO; the header sets SDO (address).
 one_wire:
   - platform: gpio
     pin: ${onewire}           # J6/J8 (GND, 3V3, DATA); 4.7k pull-up R9
 
-i2c:
-  sda: ${sda}             # J5 duct / J7 room: GY-BME280 order VCC GND SCL SDA CSB SDO; header sets SDO (address)
-  scl: ${scl}
-  frequency: 50kHz       # slow + robust over ~1 m of probe cable
-  scan: true
-
-globals:
-  - id: dp_zero          # duct-vs-room pressure offset, set with the Zero button
-    type: float
-    restore_value: true
-    initial_value: '0.0'
-
 sensor:
-  # --- GY-BME280 #1 in the exhaust duct: SDO->GND => 0x76 ---
-  - platform: bme280_i2c
-    address: 0x76
-    update_interval: 10s
-    temperature: {name: "Exhaust Air Temperature", id: t_duct}
-    humidity: {name: "Exhaust Humidity", id: rh_duct}
-    pressure: {id: p_duct, internal: true}
-  # --- GY-BME280 #2 in the room: SDO->3V3 => 0x77 ---
-  - platform: bme280_i2c
-    address: 0x77
-    update_interval: 10s
-    temperature: {name: "Room Temperature", id: t_room}
-    humidity: {name: "Room Humidity", id: rh_room}
-    pressure: {name: "Room Pressure", id: p_room, entity_category: diagnostic}
-
-  # Absolute humidity: exhaust falls back toward room level as the load dries.
-  - platform: absolute_humidity
-    name: "Exhaust Absolute Humidity"
-    id: ah_duct
-    temperature: t_duct
-    humidity: rh_duct
-  - platform: absolute_humidity
-    name: "Room Absolute Humidity"
-    id: ah_room
-    temperature: t_room
-    humidity: rh_room
-  - platform: template
-    name: "Exhaust Moisture Load"
-    unit_of_measurement: "g/m³"
-    accuracy_decimals: 1
-    update_interval: 10s
-    lambda: |-
-      if (isnan(id(ah_duct).state) || isnan(id(ah_room).state)) return NAN;
-      return id(ah_duct).state - id(ah_room).state;
-
-  # Duct back-pressure (Pa). BME280 offsets differ by ~10 Pa: press
-  # "Zero Duct Pressure" once with the dryer off. Rising trend = clogging vent.
-  - platform: template
-    name: "Duct Pressure"
-    unit_of_measurement: "Pa"
-    device_class: pressure
-    accuracy_decimals: 0
-    update_interval: 10s
-    lambda: |-
-      if (isnan(id(p_duct).state) || isnan(id(p_room).state)) return NAN;
-      return (id(p_duct).state - id(p_room).state) * 100.0f - id(dp_zero);
-    filters:
-      - sliding_window_moving_average: {window_size: 6, send_every: 1}
-
   # DS18B20 on J6 (red=3V3, black=GND, yellow=DATA): waterproof exhaust probe.
   # After first boot, replace `index` with the address printed in the log.
   - platform: dallas_temp
@@ -135,116 +49,3 @@ sensor:
     lambda: |-
       if (isnan(id(t_exhaust).state) || isnan(id(t_room).state)) return NAN;
       return id(t_exhaust).state - id(t_room).state;
-
-  - platform: pzemac
-    id: pzem_l1
-    modbus_id: mb_l1
-    update_interval: 5s
-    current: {name: "Current L1", id: amps_l1, accuracy_decimals: 2}
-    voltage: {name: "Voltage L1", id: volts_l1}
-    power: {name: "Power L1", id: watts_l1}
-    energy: {id: wh_l1, internal: true}
-    power_factor: {name: "Power Factor L1", entity_category: diagnostic}
-    frequency: {name: "Line Frequency", entity_category: diagnostic}
-
-  - platform: pzemac
-    id: pzem_l2
-    modbus_id: mb_l2
-    update_interval: 5s
-    current: {name: "Current L2", id: amps_l2, accuracy_decimals: 2}
-    voltage: {name: "Voltage L2", id: volts_l2}
-    power: {name: "Power L2", id: watts_l2}
-    energy: {id: wh_l2, internal: true}
-    power_factor: {name: "Power Factor L2", entity_category: diagnostic}
-
-  # Real power per leg, summed: right for the 120V motor (L1-N) and the
-  # 240V element (appears on both legs).
-  - platform: template
-    name: "Power"
-    id: total_power
-    unit_of_measurement: "W"
-    device_class: power
-    state_class: measurement
-    accuracy_decimals: 0
-    icon: "mdi:tumble-dryer"
-    update_interval: 5s
-    lambda: return id(watts_l1).state + id(watts_l2).state;
-
-  # PZEMs keep non-volatile Wh counters; no ESP-side integration needed.
-  - platform: template
-    name: "Energy"
-    unit_of_measurement: "kWh"
-    device_class: energy
-    state_class: total_increasing
-    accuracy_decimals: 3
-    update_interval: 30s
-    lambda: |-
-      if (isnan(id(wh_l1).state) || isnan(id(wh_l2).state)) return {};
-      return (id(wh_l1).state + id(wh_l2).state) / 1000.0;
-
-  - platform: wifi_signal
-    name: "WiFi Signal"
-    update_interval: 60s
-
-binary_sensor:
-  - platform: template
-    name: "Running"
-    device_class: running
-    lambda: return id(total_power).state > 250.0;
-    filters: [delayed_on: 10s, delayed_off: 3min]
-
-  # Element is 240V -> ~20A on BOTH legs. Either leg trips it.
-  - platform: template
-    name: "Heating"
-    device_class: heat
-    lambda: return id(amps_l1).state > 10.0 || id(amps_l2).state > 10.0;
-    filters: [delayed_on: 5s, delayed_off: 30s]
-
-  # Legs disagree by >8A for 2 min while running = CT off / on wrong conductor.
-  - platform: template
-    name: "Sensor Fault"
-    device_class: problem
-    entity_category: diagnostic
-    lambda: |-
-      return id(total_power).state > 250.0 &&
-             fabs(id(amps_l1).state - id(amps_l2).state) > 8.0;
-    filters: [delayed_on: 2min, delayed_off: 30s]
-
-button:
-  - platform: restart
-    name: "Restart"
-  - platform: template
-    name: "Reset Energy Counters"
-    entity_category: config
-    on_press:
-      - pzemac.reset_energy: pzem_l1
-      - pzemac.reset_energy: pzem_l2
-  - platform: template
-    name: "Zero Duct Pressure"
-    entity_category: config
-    on_press:
-      - lambda: |-
-          if (!isnan(id(p_duct).state) && !isnan(id(p_room).state))
-            id(dp_zero) = (id(p_duct).state - id(p_room).state) * 100.0f;
-
-logger:
-  level: INFO
-
-api:
-  encryption:
-    key: !secret api_key
-
-ota:
-  - platform: esphome
-    password: !secret ota_password
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-  ap:
-    ssid: "Dryer-Power Fallback"
-
-captive_portal:
-
-web_server:
-  port: 80

@@ -1,0 +1,175 @@
+# Board: hardware/monitor-v2.1. ESP32-S3-DevKitC-1 (N8R2) + 2x PZEM-004T-100A + relay.
+# One PZEM per leg (L1-N, L2-N), each on its own UART, both at the default address.
+# Keeps the V1 device name, so Home Assistant entities carry over. Don't run both boards at once.
+substitutions:
+  name: dryer-power
+  friendly_name: Dryer Power
+  # Pins: hardware/monitor-v2.1/README.md. PZEMs run from 3V3, wired straight to the GPIOs.
+  l1_tx: GPIO42
+  l1_rx: GPIO41
+  l2_tx: GPIO1
+  l2_rx: GPIO12
+  tx_inverted: "false"
+  sda: GPIO17
+  scl: GPIO16
+  relay: GPIO40
+  room_bme: "0x76"     # SDO to GND (or a 4-pin module)
+  duct_bme: "0x77"     # SDO to 3V3
+  # Analog mic (Grove GND VCC NC SIG) on J31: SIG -> "BCLK" (GPIO9, ADC1), VCC -> 3V3 (never 5 V), GND -> GND.
+  # Not SD (GPIO18): that is ADC2, which Wi-Fi uses. For an I2S mic: BCLK 9, WS 8, SD 18, L/R on GND.
+  mic: GPIO9
+
+packages:
+  common: !include common.yaml
+
+# The fallback hotspot needs a password here: its web page can switch the relay.
+wifi:
+  ap:
+    password: !secret ap_password
+
+# No web page on this board: it has no password and could switch the relay.
+web_server: !remove
+
+# Bluetooth proxy: passes nearby Bluetooth LE devices on to Home Assistant.
+esp32_ble_tracker:
+bluetooth_proxy:
+  active: true
+
+# Clock, set by Home Assistant.
+time:
+  - platform: homeassistant
+
+# Board health, from what ESPHome already knows.
+debug:
+  update_interval: 60s
+
+text_sensor:
+  - platform: debug
+    reset_reason: {name: "Last Restart Reason", entity_category: diagnostic}
+  - platform: wifi_info
+    ip_address: {name: "IP Address", entity_category: diagnostic}
+    ssid: {name: "WiFi Network", entity_category: diagnostic}
+  - platform: version
+    name: "ESPHome Version"
+    entity_category: diagnostic
+
+binary_sensor:
+  - platform: status
+    name: "Status"
+
+button:
+  - platform: safe_mode
+    name: "Restart in Safe Mode"
+    entity_category: diagnostic
+
+# K1 dry contacts on J3 (NC / NO / COM). R2 holds the coil off while the ESP starts.
+switch:
+  - platform: gpio
+    name: "Relay"
+    id: relay_k1
+    pin: ${relay}
+    restore_mode: ALWAYS_OFF
+
+# I2C: any header or QWIIC port (GND 3V3 SDA SCL). BME280 room = 0x76, duct probe = 0x77 (V1 has them the other way around).
+# GY-BME280 modules are ordered VCC GND SCL SDA: wire them by name, never plug one straight in.
+
+# SparkFun LIS3DH breakout on J32 / J36 (SA0 high = 0x19).
+motion:
+  - platform: lis3dh
+    id: acc
+    address: 0x19
+    update_interval: 50ms
+
+globals:
+  - id: mic_mean         # resting level of the mic signal, V
+    type: float
+    initial_value: '-1.0'
+  - id: mic_ms           # smoothed square of the signal around it, V^2
+    type: float
+    initial_value: '0.0'
+  - id: vib_ms           # smoothed square of the movement around the resting position, g^2
+    type: float
+    initial_value: '0.0'
+
+sensor:
+  - {platform: motion, motion_id: acc, type: acceleration_x, id: acc_x, internal: true}
+  - {platform: motion, motion_id: acc, type: acceleration_y, id: acc_y, internal: true}
+  - platform: motion
+    motion_id: acc
+    type: acceleration_z
+    id: acc_z
+    internal: true
+    on_value:            # x and y are published first, so all three are from one reading
+      - lambda: |-
+          static float mean[3];
+          static bool started = false;
+          const float now[3] = {id(acc_x).state, id(acc_y).state, x};
+          float square = 0.0f;
+          for (int i = 0; i < 3; i++) {
+            if (!started) mean[i] = now[i];
+            mean[i] += 0.02f * (now[i] - mean[i]);
+            square += (now[i] - mean[i]) * (now[i] - mean[i]);
+          }
+          started = true;
+          id(vib_ms) += 0.02f * (square - id(vib_ms));
+  # Only useful when the box is fixed to the dryer itself.
+  - platform: template
+    name: "Vibration"
+    unit_of_measurement: "mg"
+    state_class: measurement
+    accuracy_decimals: 0
+    icon: "mdi:vibrate"
+    update_interval: 5s
+    lambda: |-
+      if (isnan(id(acc_z).state)) return NAN;
+      return sqrtf(id(vib_ms)) * 1000.0f;
+
+  # No 1-Wire probe on this board, so the rise comes from the duct BME280.
+  - platform: template
+    name: "Exhaust Temperature Rise"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    update_interval: 15s
+    lambda: |-
+      if (isnan(id(t_duct).state) || isnan(id(t_room).state)) return NAN;
+      return id(t_duct).state - id(t_room).state;
+
+  # Loudness as the RMS swing of the mic signal. Relative only: not calibrated to dB.
+  - platform: adc
+    id: mic_v
+    pin: ${mic}
+    attenuation: 12db
+    update_interval: 20ms
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(mic_mean) < 0) id(mic_mean) = x;
+          id(mic_mean) += 0.01f * (x - id(mic_mean));
+          const float d = x - id(mic_mean);
+          id(mic_ms) += 0.02f * (d * d - id(mic_ms));   // about 1 s
+  - platform: template
+    name: "Sound Level"
+    unit_of_measurement: "mV"
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: "return sqrtf(id(mic_ms)) * 1000.0f;"
+  - platform: template
+    name: "Sound Resting Level"   # a steady value well above 0 V shows the mic is wired and powered
+    unit_of_measurement: "mV"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: "return id(mic_mean) * 1000.0f;"
+
+  - platform: internal_temperature      # the chip itself: a rise over its usual level means a hot box
+    name: "Chip Temperature"
+    entity_category: diagnostic
+    update_interval: 60s
+  - platform: uptime
+    type: timestamp
+    name: "Last Started"
+    entity_category: diagnostic
+  - platform: debug
+    free: {name: "Free Memory", entity_category: diagnostic}

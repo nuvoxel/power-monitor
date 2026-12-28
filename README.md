@@ -14,6 +14,16 @@ One PZEM per leg, each measuring that leg-to-neutral voltage and current,
 gives correct real power for both loads. One PZEM on 240 V with a single CT
 would double-count the motor.
 
+## Boards
+
+| Board | Firmware | Enclosure |
+|---|---|---|
+| **V2.1** (current): `hardware/monitor-v2.1/`, with relay and I2C ports | `firmware/dryer-power-v2.1.yaml` | `enclosure/fusion/monitor-v2.1-final-*` |
+| V1.2: `hardware/monitor-v1/` | `firmware/dryer-power.yaml` | `enclosure/monitor-v1-*` |
+
+The rest of this page describes V1.2 unless it says otherwise; V2.1's pins, parts and milling notes are in
+[its own README](hardware/monitor-v2.1/README.md).
+
 ## Wiring
 
 | Signal | GPIO (monitor-v1) | GPIO (pzem-carrier) | PZEM |
@@ -87,7 +97,7 @@ Options considered, in order of preference:
 
 ## Layout
 
-- `firmware/` — ESPHome config (`dryer-power.yaml`); copy
+- `firmware/` — ESPHome configs, one per board, on a shared `common.yaml`; copy
   `secrets.yaml.example` to `secrets.yaml`.
 - `hardware/monitor-v1/` — single milled PCB, 140.5 x 94.7 mm (100 x 150 blank):
   dev kit and both PZEMs plug straight into it (PZEMs: TTL 1x4 header + P4 mains/CT
@@ -112,12 +122,19 @@ Options considered, in order of preference:
 - `enclosure/` — 3D-printed enclosure for monitor-v1.2 (`monitor-v1-enclosure.scad`,
   parametric OpenSCAD; base/lid STLs). Mains bay: 2 cord glands, 4 WAGO
   221-613 holders, both CT cradles.
+  `fusion/monitor-v2.1-final` is the current V2.1 box (Fusion design, base and lid STLs): one-piece base
+  224 x 150 x 35 mm with its ears, and a screw-down lid.
+  `monitor-v2.1-enclosure.scad` is the earlier V2.1 box, which warped when printed: mains bay on the left, 259 x 159 x 48 mm with its ears, so
+  it needs a bed larger than 256 mm. M16 relay knockout (cut it out only if used), USB, three QWIIC openings and
+  air slots by the ENV / MIC breakouts. M3 inserts; nylon screws in H1 and H4 (mains zone). Its
+  `check_*` parts test for collisions with stand-in shapes of the parts, not measured ones: check the
+  "measure" block against your parts before printing.
 
 ## Flashing
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install esphome
-cd firmware && ../.venv/bin/esphome run dryer-power.yaml
+cd firmware && ../.venv/bin/esphome run dryer-power-v2.1.yaml   # V1.2: dryer-power.yaml
 ```
 
 ## Cutover in Home Assistant
